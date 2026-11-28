@@ -370,3 +370,26 @@ def display_results(results, query=""):
         print("URL:", result["url"])
         print("Relevance score:", result["score"])
         print("Snippet:", snippet)
+
+# ==========================================
+# SEARCH AUTOCOMPLETE SUGGESTIONS
+# ==========================================
+
+def get_suggestions(prefix, inverted_index, limit=5):
+
+    prefix = prefix.lower().strip()
+
+    if not prefix:
+        return []
+
+    suggestions = []
+
+    for word in inverted_index:
+
+        if word.startswith(prefix):
+            suggestions.append(word)
+
+    suggestions.sort()
+
+    return suggestions[:limit]
+

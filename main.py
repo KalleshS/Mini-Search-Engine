@@ -2,10 +2,57 @@
 import math
 
 from crawler.engine import crawl
-from crawler.indexer import build_index, search, display_results
+from crawler.indexer import (
+    build_index,
+    search,
+    display_results,
+    get_suggestions
+)
+
+from prompt_toolkit import PromptSession
+from prompt_toolkit.completion import Completer, Completion
+from prompt_toolkit.shortcuts import CompleteStyle
 from database.db import create_table, insert_page, get_all_pages
 from crawler.index_cache import save_index, load_index
 
+
+# ==========================================
+# SEARCH AUTOCOMPLETE
+# ==========================================
+
+class SearchCompleter(Completer):
+
+    def get_completions(self, document, complete_event):
+
+        # Get everything typed so far
+        text = document.text_before_cursor
+
+        # Get the current word being typed
+        words = text.split()
+
+        if not words:
+            return
+
+        prefix = words[-1]
+
+        # Avoid suggestions for search operators
+        if prefix.upper() in ("AND", "OR"):
+            return
+
+        # Get suggestions from inverted index
+        suggestions = get_suggestions(
+            prefix,
+            inverted_index,
+            limit=5
+        )
+
+        # Display matching suggestions
+        for suggestion in suggestions:
+
+            yield Completion(
+                suggestion,
+                start_position=-len(prefix)
+            )
 
 # ==========================================
 # PAGINATION FUNCTION
@@ -190,6 +237,15 @@ if __name__ == "__main__":
         print("No valid search index cache found.")
 
         rebuild_index()
+    # ======================================
+    # AUTOCOMPLETE SESSION
+    # ======================================
+
+    session = PromptSession(
+    completer=SearchCompleter(),
+    complete_while_typing=True,
+    complete_style=CompleteStyle.COLUMN
+)
 
     # ======================================
     # STEP 6: SEARCH AND REFRESH LOOP
@@ -197,7 +253,7 @@ if __name__ == "__main__":
 
     while True:
 
-        query = input(
+        query = session.prompt(
             "\nEnter search query (or type refresh / exit): "
         ).strip()
 
