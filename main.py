@@ -1,5 +1,11 @@
 
 import math
+from database.search_history import (
+    create_history_table,
+    save_search,
+    get_search_history,
+    clear_search_history
+)
 
 from crawler.engine import crawl
 from crawler.indexer import (
@@ -126,6 +132,7 @@ if __name__ == "__main__":
     print("\nInitializing SQLite Database...")
 
     create_table()
+    create_history_table()
 
     # ======================================
     # STEP 2: LOAD STORED WEBPAGES
@@ -262,7 +269,25 @@ if __name__ == "__main__":
 
             print("Search engine closed.")
             break
+                # SEARCH HISTORY
+        elif query.lower() == "history":
 
+            history = get_search_history()
+
+            print("\n========== SEARCH HISTORY ==========")
+
+            if not history:
+                print("No previous searches found.")
+
+            else:
+                for i, item in enumerate(history, start=1):
+                    print(f"{i}. {item[0]} ({item[1]})")
+                # CLEAR SEARCH HISTORY
+        elif query.lower() == "clear-history":
+
+            clear_search_history()
+
+            print("\nSearch history cleared successfully!")
         # REFRESH
         elif query.lower() == "refresh":
 
@@ -309,8 +334,9 @@ if __name__ == "__main__":
 
         # SEARCH
         else:
-
-            results = search(
+             if query:
+                save_search(query)
+             results = search(
                 query,
                 inverted_index,
                 documents,
@@ -318,5 +344,5 @@ if __name__ == "__main__":
                 total_documents
             )
 
-            display_paginated_results(results, query)
+             display_paginated_results(results, query)
 
