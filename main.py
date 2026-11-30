@@ -1,5 +1,6 @@
 
 import math
+
 from database.search_history import (
     create_history_table,
     save_search,
@@ -12,12 +13,14 @@ from crawler.indexer import (
     build_index,
     search,
     display_results,
-    get_suggestions
+    get_suggestions,
+    sort_results
 )
 
 from prompt_toolkit import PromptSession
 from prompt_toolkit.completion import Completer, Completion
 from prompt_toolkit.shortcuts import CompleteStyle
+
 from database.db import create_table, insert_page, get_all_pages
 from crawler.index_cache import save_index, load_index
 
@@ -30,10 +33,7 @@ class SearchCompleter(Completer):
 
     def get_completions(self, document, complete_event):
 
-        # Get everything typed so far
         text = document.text_before_cursor
-
-        # Get the current word being typed
         words = text.split()
 
         if not words:
@@ -41,24 +41,22 @@ class SearchCompleter(Completer):
 
         prefix = words[-1]
 
-        # Avoid suggestions for search operators
         if prefix.upper() in ("AND", "OR"):
             return
 
-        # Get suggestions from inverted index
         suggestions = get_suggestions(
             prefix,
             inverted_index,
             limit=5
         )
 
-        # Display matching suggestions
         for suggestion in suggestions:
 
             yield Completion(
                 suggestion,
                 start_position=-len(prefix)
             )
+
 
 # ==========================================
 # PAGINATION FUNCTION
@@ -244,15 +242,19 @@ if __name__ == "__main__":
         print("No valid search index cache found.")
 
         rebuild_index()
+
     # ======================================
     # AUTOCOMPLETE SESSION
     # ======================================
 
     session = PromptSession(
-    completer=SearchCompleter(),
-    complete_while_typing=True,
-    complete_style=CompleteStyle.COLUMN
-)
+        completer=SearchCompleter(),
+        complete_while_typing=True,
+        complete_style=CompleteStyle.COLUMN
+    )
+
+    # Default sorting preference
+    sort_by = "relevance"
 
     # ======================================
     # STEP 6: SEARCH AND REFRESH LOOP
@@ -269,7 +271,8 @@ if __name__ == "__main__":
 
             print("Search engine closed.")
             break
-                # SEARCH HISTORY
+
+        # SEARCH HISTORY
         elif query.lower() == "history":
 
             history = get_search_history()
@@ -282,12 +285,39 @@ if __name__ == "__main__":
             else:
                 for i, item in enumerate(history, start=1):
                     print(f"{i}. {item[0]} ({item[1]})")
-                # CLEAR SEARCH HISTORY
+
+        # CLEAR SEARCH HISTORY
         elif query.lower() == "clear-history":
 
             clear_search_history()
 
             print("\nSearch history cleared successfully!")
+
+        # SORTING OPTIONS
+        elif query.lower() == "sort":
+
+            print("\n========== SORT SEARCH RESULTS ==========")
+            print("1 - Relevance")
+            print("2 - Alphabetical")
+
+            choice = session.prompt(
+                "Choose sorting option: "
+            ).strip()
+
+            if choice == "1":
+
+                sort_by = "relevance"
+                print("Sorting set to relevance.")
+
+            elif choice == "2":
+
+                sort_by = "alphabetical"
+                print("Sorting set to alphabetical.")
+
+            else:
+
+                print("Invalid sorting option.")
+
         # REFRESH
         elif query.lower() == "refresh":
 
@@ -334,15 +364,24 @@ if __name__ == "__main__":
 
         # SEARCH
         else:
-             if query:
+
+            if query:
+
                 save_search(query)
-             results = search(
-                query,
-                inverted_index,
-                documents,
-                document_frequency,
-                total_documents
-            )
 
-             display_paginated_results(results, query)
+                print("\nSearching for:", query)
 
+                results = search(
+                    query,
+                    inverted_index,
+                    documents,
+                    document_frequency,
+                    total_documents
+                )
+
+                print("Results found:", len(results))
+
+                # Apply selected sorting preference
+                results = sort_results(results, sort_by)
+
+                display_paginated_results(results, query)

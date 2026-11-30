@@ -372,6 +372,30 @@ def display_results(results, query=""):
         print("Snippet:", snippet)
 
 # ==========================================
+# SORT SEARCH RESULTS
+# ==========================================
+
+def sort_results(results, sort_by="relevance"):
+
+    if sort_by == "relevance":
+
+        return sorted(
+            results,
+            key=lambda result: result["score"],
+            reverse=True
+        )
+
+    elif sort_by == "alphabetical":
+
+        return sorted(
+            results,
+            key=lambda result: result["title"].lower()
+        )
+
+    return results
+
+
+# ==========================================
 # SEARCH AUTOCOMPLETE SUGGESTIONS
 # ==========================================
 
